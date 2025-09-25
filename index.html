@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pokédex</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<style>
+    :root {
+  --bg: #f4f4f4;
+  --card: #fff;
+  --primary: #e3350d;
+  --text: #333;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  padding: 2rem;
+  text-align: center;
+}
+
+h1 { margin-bottom: 1rem; color: var(--primary); }
+
+#search {
+  width: 100%;
+  max-width: 400px;
+  padding: .6rem 1rem;
+  margin-bottom: 2rem;
+  border: 2px solid var(--primary);
+  border-radius: 4px;
+  font-size: 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1.2rem;
+  margin-bottom: 2rem;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  transition: transform .2s;
+}
+
+.card:hover { transform: translateY(-4px); }
+
+.card img {
+  width: 100%;
+  cursor: pointer;
+  image-rendering: crisp-edges;
+}
+
+.card p {
+  margin-top: .5rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pagination button {
+  padding: .5rem 1rem;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pagination button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+</style>
+<body>
+  <h1>Pokédex</h1>
+
+  <input id="search" type="text" placeholder="Buscar Pokémon por nombre..." autocomplete="off"/>
+
+  <div id="pokedex" class="grid"></div>
+
+  <div class="pagination">
+    <button id="prev">Anterior</button>
+    <span id="page-info"></span>
+    <button id="next">Siguiente</button>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+   
+const LIMIT = 20;
+let offset = 0;
+let allPokemon = [];         
+let filteredPokemon = [];     
+let currentPage = 0;          
+
+const grid = document.getElementById('pokedex');
+const searchInput = document.getElementById('search');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const pageInfo = document.getElementById('page-info');
+
+
+(async () => {
+  await loadAllPokemon();
+  render();
+})();
+
+
+async function loadAllPokemon() {
+  const total = 1302; 
+  const res = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${total}`);
+  const data = await res.json();
+  allPokemon = data.results;
+  filteredPokemon = [...allPokemon];
+}
+
+
+async function getPokemonData(url) {
+  const res = await fetch(url);
+  const data = await res.json();
+  return {
+    name: data.name,
+    sprite: data.sprites.other['official-artwork'].front_default,
+    id: data.id
+  };
+}
+
+
+async function render() {
+  grid.innerHTML = 'Cargando...';
+  const start = currentPage * LIMIT;
+  const end = start + LIMIT;
+  const pagePokemon = filteredPokemon.slice(start, end);
+
+  const promises = pagePokemon.map(p => getPokemonData(p.url));
+  const pokemons = await Promise.all(promises);
+
+  grid.innerHTML = '';
+  pokemons.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <img src="${p.sprite}" alt="${p.name}" onclick="window.open('${p.sprite}', '_blank')">
+      <p>${p.name}</p>
+    `;
+    grid.appendChild(card);
+  });
+
+
+  pageInfo.textContent = `Página ${currentPage + 1} de ${Math.ceil(filteredPokemon.length / LIMIT)}`;
+  prevBtn.disabled = currentPage === 0;
+  nextBtn.disabled = end >= filteredPokemon.length;
+}
+
+searchInput.addEventListener('input', e => {
+  const term = e.target.value.toLowerCase();
+  filteredPokemon = allPokemon.filter(p => p.name.includes(term));
+  currentPage = 0;
+  render();
+});
+
+prevBtn.addEventListener('click', () => {
+  if (currentPage > 0) {
+    currentPage--;
+    render();
+  }
+});
+
+nextBtn.addEventListener('click', () => {
+  if ((currentPage + 1) * LIMIT < filteredPokemon.length) {
+    currentPage++;
+    render();
+  }
+});
+  </script>
+</body>
+</html>
